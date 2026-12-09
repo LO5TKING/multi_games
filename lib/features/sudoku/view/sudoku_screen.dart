@@ -1,0 +1,587 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:multi_game/core/storage/high_score_repository.dart';
+import 'package:multi_game/features/sudoku/cubit/sudoku_cubit.dart';
+import 'package:multi_game/features/sudoku/cubit/sudoku_state.dart';
+import 'package:multi_game/features/sudoku/logic/sudoku_engine.dart';
+import 'package:multi_game/features/sudoku/models/sudoku_difficulty.dart';
+
+/// Screen hosting the 9x9 Sudoku game with [SudokuCubit].
+class SudokuScreen extends StatelessWidget {
+  const SudokuScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) => SudokuCubit(
+        highScoreRepository: context.read<HighScoreRepository>(),
+      ),
+      child: const _SudokuView(),
+    );
+  }
+}
+
+class _SudokuView extends StatefulWidget {
+  const _SudokuView();
+
+  @override
+  State<_SudokuView> createState() => _SudokuViewState();
+}
+
+class _SudokuViewState extends State<_SudokuView> {
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final cubit = context.read<SudokuCubit>();
+    final label = event.logicalKey.keyLabel;
+    final digit = int.tryParse(label);
+    if (digit != null && digit >= 1 && digit <= 9) {
+      cubit.enterDigit(digit);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.backspace ||
+        event.logicalKey == LogicalKeyboardKey.delete) {
+      cubit.eraseCell();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFAF8EF),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: const Color(0xFF776E65),
+          title: const Text(
+            'Sudoku',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
+          ),
+          actions: [
+            BlocBuilder<SudokuCubit, SudokuState>(
+              buildWhen: (prev, curr) => prev.difficulty != curr.difficulty,
+              builder: (context, state) {
+                return PopupMenuButton<SudokuDifficulty>(
+                  initialValue: state.difficulty,
+                  tooltip: 'Difficulty',
+                  onSelected: (difficulty) => context
+                      .read<SudokuCubit>()
+                      .startNewGame(difficulty: difficulty),
+                  itemBuilder: (context) => [
+                    for (final diff in SudokuDifficulty.values)
+                      PopupMenuItem(
+                        value: diff,
+                        child: Text(diff.label),
+                      ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFBBADA0),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          state.difficulty.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: () => context.read<SudokuCubit>().startNewGame(),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('New'),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFF9F6F2),
+                  backgroundColor: const Color(0xFF8F7A66),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: BlocBuilder<SudokuCubit, SudokuState>(
+                  builder: (context, state) {
+                    return Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _InfoChip(
+                                label: 'MISTAKES',
+                                value:
+                                    '${state.mistakes}/${state.maxMistakes}',
+                                highlight: state.mistakes > 0,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _InfoChip(
+                                label: 'SCORE',
+                                value: '${state.score}',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _InfoChip(
+                                label: 'BEST',
+                                value: '${state.bestScore}',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: Center(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: Stack(
+                                children: [
+                                  _SudokuBoard(state: state),
+                                  if (state.isWon)
+                                    _SudokuOverlay(
+                                      title: 'Puzzle Solved!',
+                                      subtitle: 'Score: ${state.score}',
+                                      backgroundColor:
+                                          const Color(0xDD4C8C64),
+                                      textColor: Colors.white,
+                                      buttonLabel: 'Play Again',
+                                      onPressed: () => context
+                                          .read<SudokuCubit>()
+                                          .startNewGame(),
+                                    )
+                                  else if (state.isGameOver)
+                                    _SudokuOverlay(
+                                      title: 'Game Over',
+                                      subtitle:
+                                          '3 mistakes reached. Score: ${state.score}',
+                                      backgroundColor:
+                                          const Color(0xDDEEE4DA),
+                                      textColor: const Color(0xFF776E65),
+                                      buttonLabel: 'Try Again',
+                                      onPressed: () => context
+                                          .read<SudokuCubit>()
+                                          .startNewGame(),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _ActionControls(isNotesMode: state.isNotesMode),
+                        const SizedBox(height: 8),
+                        const _NumberPad(),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String value;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+      decoration: BoxDecoration(
+        color: highlight ? const Color(0xFFD96B52) : const Color(0xFFBBADA0),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFEEE4DA),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SudokuBoard extends StatelessWidget {
+  const _SudokuBoard({required this.state});
+
+  final SudokuState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = state.selectedIndex;
+    final selectedRow =
+        selected != null ? selected ~/ SudokuEngine.gridSize : null;
+    final selectedCol =
+        selected != null ? selected % SudokuEngine.gridSize : null;
+    final selectedBoxRow =
+        selectedRow != null ? selectedRow ~/ SudokuEngine.boxSize : null;
+    final selectedBoxCol =
+        selectedCol != null ? selectedCol ~/ SudokuEngine.boxSize : null;
+    final selectedValue =
+        selected != null && state.board[selected] != 0
+            ? state.board[selected]
+            : null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF776E65),
+        border: Border.all(color: const Color(0xFF776E65), width: 2.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cellSize = constraints.maxWidth / SudokuEngine.gridSize;
+            return GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: SudokuEngine.cellCount,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: SudokuEngine.gridSize,
+              ),
+              itemBuilder: (context, index) {
+                final row = index ~/ SudokuEngine.gridSize;
+                final col = index % SudokuEngine.gridSize;
+                final value = state.board[index];
+                final isGiven = state.isGiven(index);
+                final isSelected = index == selected;
+                final isError = index == state.errorCellIndex;
+                final isPeer = selected != null &&
+                    (row == selectedRow ||
+                        col == selectedCol ||
+                        (row ~/ SudokuEngine.boxSize == selectedBoxRow &&
+                            col ~/ SudokuEngine.boxSize == selectedBoxCol));
+                final isSameValue =
+                    selectedValue != null && value == selectedValue;
+
+                Color bgColor = const Color(0xFFFAF8EF);
+                if (isError) {
+                  bgColor = const Color(0xFFFADBD8);
+                } else if (isSelected) {
+                  bgColor = const Color(0xFFBBDEFB);
+                } else if (isSameValue) {
+                  bgColor = const Color(0xFFD6EAF8);
+                } else if (isPeer) {
+                  bgColor = const Color(0xFFEEE4DA);
+                }
+
+                final cellNotes = state.notes[index];
+
+                return GestureDetector(
+                  onTap: () => context.read<SudokuCubit>().selectCell(index),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      border: Border(
+                        top: BorderSide(
+                          color: row % 3 == 0 && row != 0
+                              ? const Color(0xFF776E65)
+                              : const Color(0xFFCDC1B4),
+                          width: row % 3 == 0 && row != 0 ? 2.0 : 0.5,
+                        ),
+                        left: BorderSide(
+                          color: col % 3 == 0 && col != 0
+                              ? const Color(0xFF776E65)
+                              : const Color(0xFFCDC1B4),
+                          width: col % 3 == 0 && col != 0 ? 2.0 : 0.5,
+                        ),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: value != 0
+                        ? Text(
+                            '$value',
+                            style: TextStyle(
+                              fontSize: cellSize * 0.52,
+                              fontWeight:
+                                  isGiven ? FontWeight.w800 : FontWeight.w600,
+                              color: isError
+                                  ? const Color(0xFFC0392B)
+                                  : isGiven
+                                      ? const Color(0xFF3C3A32)
+                                      : const Color(0xFF2E6F9E),
+                            ),
+                          )
+                        : (cellNotes != null && cellNotes.isNotEmpty)
+                            ? _CellNotesGrid(
+                                notes: cellNotes,
+                                cellSize: cellSize,
+                              )
+                            : null,
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _CellNotesGrid extends StatelessWidget {
+  const _CellNotesGrid({
+    required this.notes,
+    required this.cellSize,
+  });
+
+  final Set<int> notes;
+  final double cellSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(1.5),
+      child: GridView.count(
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 3,
+        children: [
+          for (var d = 1; d <= 9; d++)
+            Center(
+              child: Text(
+                notes.contains(d) ? '$d' : '',
+                style: TextStyle(
+                  fontSize: cellSize * 0.22,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF8F7A66),
+                  height: 1,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionControls extends StatelessWidget {
+  const _ActionControls({required this.isNotesMode});
+
+  final bool isNotesMode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => context.read<SudokuCubit>().toggleNotesMode(),
+          icon: Icon(
+            isNotesMode ? Icons.edit_rounded : Icons.edit_outlined,
+            size: 18,
+          ),
+          label: Text(isNotesMode ? 'Notes: ON' : 'Notes: OFF'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor:
+                isNotesMode ? Colors.white : const Color(0xFF776E65),
+            backgroundColor:
+                isNotesMode ? const Color(0xFF2E6F9E) : Colors.transparent,
+            side: BorderSide(
+              color: isNotesMode
+                  ? const Color(0xFF2E6F9E)
+                  : const Color(0xFFBBADA0),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton.icon(
+          onPressed: () => context.read<SudokuCubit>().eraseCell(),
+          icon: const Icon(Icons.backspace_outlined, size: 18),
+          label: const Text('Erase'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF776E65),
+            side: const BorderSide(color: Color(0xFFBBADA0)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NumberPad extends StatelessWidget {
+  const _NumberPad();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var digit = 1; digit <= 9; digit++) ...[
+          if (digit > 1) const SizedBox(width: 4),
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: 0.85,
+              child: Material(
+                color: const Color(0xFFEEE4DA),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => context.read<SudokuCubit>().enterDigit(digit),
+                  child: Center(
+                    child: Text(
+                      '$digit',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF776E65),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SudokuOverlay extends StatelessWidget {
+  const _SudokuOverlay({
+    required this.title,
+    required this.subtitle,
+    required this.backgroundColor,
+    required this.textColor,
+    required this.buttonLabel,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String subtitle;
+  final Color backgroundColor;
+  final Color textColor;
+  final String buttonLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.all(24),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF8F7A66),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 12,
+              ),
+            ),
+            child: Text(buttonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
