@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:multi_game/core/storage/high_score_repository.dart';
@@ -683,90 +685,145 @@ class _OrbClusterState extends State<_OrbCluster>
     super.dispose();
   }
 
+  ({double x, double y, double z}) _rotate3D(
+    double x,
+    double y,
+    double z,
+    double rx,
+    double ry,
+    double rz,
+  ) {
+    final cosX = math.cos(rx);
+    final sinX = math.sin(rx);
+    final y1 = y * cosX - z * sinX;
+    final z1 = y * sinX + z * cosX;
+
+    final cosY = math.cos(ry);
+    final sinY = math.sin(ry);
+    final x2 = x * cosY + z1 * sinY;
+    final z2 = -x * sinY + z1 * cosY;
+
+    final cosZ = math.cos(rz);
+    final sinZ = math.sin(rz);
+    final x3 = x2 * cosZ - y1 * sinZ;
+    final y3 = x2 * sinZ + y1 * cosZ;
+
+    return (x: x3, y: y3, z: z2);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaleTransition(
       scale: _popAnimation,
-      child: RotationTransition(
-        turns: _rotationController,
-        child: AnimatedBuilder(
-          animation: _colorController,
-          builder: (context, _) {
-            final activeColor = _colorAnimation.value ?? widget.color;
-            final isMorphing = _colorController.isAnimating;
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_rotationController, _colorController]),
+        builder: (context, _) {
+          final angle = _rotationController.value * 2 * math.pi;
+          final activeColor = _colorAnimation.value ?? widget.color;
+          final isMorphing = _colorController.isAnimating;
 
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final size = constraints.maxWidth;
-                final orbSize =
-                    widget.orbCount == 1 ? size * 0.42 : size * 0.34;
-                final glow = widget.isUnstable || isMorphing;
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final size = math.min(constraints.maxWidth, constraints.maxHeight);
+              final orbSize = widget.orbCount == 1 ? size * 0.44 : size * 0.34;
+              final glow = widget.isUnstable || isMorphing;
 
-                if (widget.orbCount == 1) {
-                  return Center(
-                    child: _NeonOrb(
-                      size: orbSize,
-                      color: activeColor,
-                      glow: glow,
-                    ),
-                  );
-                }
+              if (widget.orbCount == 1) {
+                final wobble = size * 0.04;
+                final pos = _rotate3D(
+                  wobble,
+                  0,
+                  0,
+                  math.sin(angle) * 0.55,
+                  angle,
+                  angle,
+                );
+                final focalLength = size * 2.2;
+                final scale = focalLength / (focalLength - pos.z);
+                final d = orbSize * scale;
+                final center = size / 2;
 
-                if (widget.orbCount == 2) {
-                  return Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _NeonOrb(
-                          size: orbSize,
-                          color: activeColor,
-                          glow: glow,
-                        ),
-                        SizedBox(width: size * 0.04),
-                        _NeonOrb(
-                          size: orbSize,
-                          color: activeColor,
-                          glow: glow,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                // 3 or more orbs arranged in a compact rotating cluster.
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                return SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      _NeonOrb(
-                        size: orbSize,
-                        color: activeColor,
-                        glow: glow,
-                      ),
-                      SizedBox(height: size * 0.02),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _NeonOrb(
-                            size: orbSize,
-                            color: activeColor,
-                            glow: glow,
+                      Positioned(
+                        left: center + pos.x * scale - d / 2,
+                        top: center + pos.y * scale - d / 2,
+                        child: _NeonOrb(
+                          size: d,
+                          color: activeColor,
+                          glow: glow,
+                          highlightAlignment: Alignment(
+                            -0.3 + 0.12 * math.cos(angle),
+                            -0.3 + 0.12 * math.sin(angle),
                           ),
-                          SizedBox(width: size * 0.04),
-                          _NeonOrb(
-                            size: orbSize,
-                            color: activeColor,
-                            glow: glow,
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 );
-              },
-            );
-          },
-        ),
+              }
+
+              final radius = size * (widget.orbCount == 2 ? 0.19 : 0.21);
+              final localOrbs = widget.orbCount == 2
+                  ? <({double x, double y, double z})>[
+                      (x: -radius, y: 0, z: 0),
+                      (x: radius, y: 0, z: 0),
+                    ]
+                  : List.generate(3, (i) {
+                      final theta = i * (2 * math.pi / 3) - math.pi / 2;
+                      return (
+                        x: radius * math.cos(theta),
+                        y: radius * math.sin(theta),
+                        z: 0.0,
+                      );
+                    });
+
+              final rx = math.sin(angle) * 0.55;
+              final ry = angle;
+              final rz = angle;
+              final focalLength = size * 2.2;
+
+              final projected = localOrbs.map((o) {
+                final rotated = _rotate3D(o.x, o.y, o.z, rx, ry, rz);
+                final scale = focalLength / (focalLength - rotated.z);
+                return (
+                  x: rotated.x * scale,
+                  y: rotated.y * scale,
+                  z: rotated.z,
+                  scale: scale,
+                );
+              }).toList()
+                ..sort((a, b) => a.z.compareTo(b.z));
+
+              final center = size / 2;
+
+              return SizedBox(
+                width: size,
+                height: size,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final orb in projected)
+                      Positioned(
+                        left: center + orb.x - (orbSize * orb.scale) / 2,
+                        top: center + orb.y - (orbSize * orb.scale) / 2,
+                        child: _NeonOrb(
+                          size: orbSize * orb.scale,
+                          color: activeColor,
+                          glow: glow,
+                          depthShade: ((orb.z / radius) * 0.18).clamp(-0.2, 0.2),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -777,31 +834,41 @@ class _NeonOrb extends StatelessWidget {
     required this.size,
     required this.color,
     required this.glow,
+    this.highlightAlignment = const Alignment(-0.32, -0.32),
+    this.depthShade = 0.0,
   });
 
   final double size;
   final Color color;
   final bool glow;
+  final Alignment highlightAlignment;
+  final double depthShade;
 
   @override
   Widget build(BuildContext context) {
+    final shadedColor = depthShade >= 0
+        ? Color.lerp(color, Colors.white, depthShade * 0.4)!
+        : Color.lerp(color, Colors.black, -depthShade * 1.4)!;
+    final edgeColor = Color.lerp(shadedColor, Colors.black, 0.48)!;
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(
-          center: const Alignment(-0.3, -0.3),
+          center: highlightAlignment,
+          radius: 0.72,
           colors: [
             Colors.white,
-            color,
-            color.withValues(alpha: 0.75),
+            shadedColor,
+            edgeColor,
           ],
-          stops: const [0.0, 0.45, 1.0],
+          stops: const [0.0, 0.48, 1.0],
         ),
         boxShadow: [
           BoxShadow(
-            color: color.withValues(alpha: glow ? 0.95 : 0.65),
+            color: shadedColor.withValues(alpha: glow ? 0.95 : 0.65),
             blurRadius: glow ? 12 : 7,
             spreadRadius: glow ? 2 : 0.5,
           ),
