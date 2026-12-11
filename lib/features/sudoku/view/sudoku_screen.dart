@@ -157,6 +157,13 @@ class _SudokuViewState extends State<_SudokuView> {
                           children: [
                             Expanded(
                               child: _InfoChip(
+                                label: 'LEVEL',
+                                value: '${state.level}',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _InfoChip(
                                 label: 'MISTAKES',
                                 value:
                                     '${state.mistakes}/${state.maxMistakes}',
@@ -189,21 +196,23 @@ class _SudokuViewState extends State<_SudokuView> {
                                   _SudokuBoard(state: state),
                                   if (state.isWon)
                                     _SudokuOverlay(
-                                      title: 'Puzzle Solved!',
-                                      subtitle: 'Score: ${state.score}',
+                                      title: 'Level ${state.level} Complete!',
+                                      subtitle: state.level % 7 == 0
+                                          ? 'Score: ${state.score} • Harder tier next!'
+                                          : 'Score: ${state.score}',
                                       backgroundColor:
                                           const Color(0xDD4C8C64),
                                       textColor: Colors.white,
-                                      buttonLabel: 'Play Again',
+                                      buttonLabel: 'Next Level',
                                       onPressed: () => context
                                           .read<SudokuCubit>()
-                                          .startNewGame(),
+                                          .nextLevel(),
                                     )
                                   else if (state.isGameOver)
                                     _SudokuOverlay(
                                       title: 'Game Over',
                                       subtitle:
-                                          '3 mistakes reached. Score: ${state.score}',
+                                          '3 mistakes on Level ${state.level}. Score: ${state.score}',
                                       backgroundColor:
                                           const Color(0xDDEEE4DA),
                                       textColor: const Color(0xFF776E65),

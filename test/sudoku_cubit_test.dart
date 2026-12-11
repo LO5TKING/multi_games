@@ -113,5 +113,31 @@ void main() {
       expect(cubit.state.bestScore, 1000);
       expect(repository.getHighScore(SudokuCubit.gameId), 1000);
     });
+
+    test('difficulty scales every 7 levels and nextLevel advances progression', () {
+      expect(SudokuDifficulty.medium.cluesForLevel(1), 30);
+      expect(SudokuDifficulty.medium.cluesForLevel(2), 30);
+      expect(SudokuDifficulty.medium.cluesForLevel(7), 30);
+      expect(SudokuDifficulty.medium.cluesForLevel(8), 28);
+      expect(SudokuDifficulty.medium.cluesForLevel(14), 28);
+      expect(SudokuDifficulty.medium.cluesForLevel(15), 26);
+
+      final cubit = SudokuCubit(
+        highScoreRepository: repository,
+        initialDifficulty: SudokuDifficulty.medium,
+        initialPuzzle: testPuzzle,
+      );
+      addTearDown(cubit.close);
+
+      expect(cubit.state.level, 1);
+      cubit.nextLevel(nextPuzzle: testPuzzle);
+      expect(cubit.state.level, 2);
+      expect(cubit.state.isWon, isFalse);
+      expect(cubit.state.mistakes, 0);
+
+      cubit.startNewGame();
+      expect(cubit.state.level, 1);
+      expect(cubit.state.score, 0);
+    });
   });
 }

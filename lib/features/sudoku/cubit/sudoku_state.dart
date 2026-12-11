@@ -10,6 +10,7 @@ class SudokuState extends Equatable {
     required this.difficulty,
     required this.score,
     required this.bestScore,
+    this.level = 1,
     this.selectedIndex,
     this.errorCellIndex,
     this.mistakes = 0,
@@ -26,6 +27,7 @@ class SudokuState extends Equatable {
   final SudokuDifficulty difficulty;
   final int score;
   final int bestScore;
+  final int level;
   final int? selectedIndex;
   final int? errorCellIndex;
   final int mistakes;
@@ -44,6 +46,7 @@ class SudokuState extends Equatable {
     SudokuDifficulty? difficulty,
     int? score,
     int? bestScore,
+    int? level,
     int? selectedIndex,
     bool clearSelected = false,
     int? errorCellIndex,
@@ -62,6 +65,7 @@ class SudokuState extends Equatable {
       difficulty: difficulty ?? this.difficulty,
       score: score ?? this.score,
       bestScore: bestScore ?? this.bestScore,
+      level: level ?? this.level,
       selectedIndex:
           clearSelected ? null : (selectedIndex ?? this.selectedIndex),
       errorCellIndex:
@@ -83,6 +87,7 @@ class SudokuState extends Equatable {
         difficulty,
         score,
         bestScore,
+        level,
         selectedIndex,
         errorCellIndex,
         mistakes,

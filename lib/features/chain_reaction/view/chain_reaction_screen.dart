@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -878,7 +879,7 @@ class _NeonOrb extends StatelessWidget {
   }
 }
 
-class _WinnerOverlay extends StatelessWidget {
+class _WinnerOverlay extends StatefulWidget {
   const _WinnerOverlay({
     required this.winnerName,
     required this.winnerColor,
@@ -892,55 +893,101 @@ class _WinnerOverlay extends StatelessWidget {
   final VoidCallback onPlayAgain;
 
   @override
+  State<_WinnerOverlay> createState() => _WinnerOverlayState();
+}
+
+class _WinnerOverlayState extends State<_WinnerOverlay>
+    with SingleTickerProviderStateMixin {
+  static const Duration _conquerDelay = Duration(milliseconds: 850);
+
+  late final AnimationController _fadeController;
+  late final Animation<double> _fadeAnimation;
+  Timer? _delayTimer;
+  bool _isVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.easeOut,
+    );
+    _delayTimer = Timer(_conquerDelay, () {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isVisible = true);
+      _fadeController.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.84),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: winnerColor, width: 2),
-      ),
-      padding: const EdgeInsets.all(24),
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$winnerName Wins!',
-            style: TextStyle(
-              color: winnerColor,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              shadows: [
-                Shadow(color: winnerColor, blurRadius: 16),
-              ],
-            ),
+    return IgnorePointer(
+      ignoring: !_isVisible,
+      child: FadeTransition(
+        opacity: _fadeAnimation,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.84),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: widget.winnerColor, width: 2),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Score: $score',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: onPlayAgain,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: winnerColor,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 12,
+          padding: const EdgeInsets.all(24),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${widget.winnerName} Wins!',
+                style: TextStyle(
+                  color: widget.winnerColor,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  shadows: [
+                    Shadow(color: widget.winnerColor, blurRadius: 16),
+                  ],
+                ),
               ),
-            ),
-            child: const Text(
-              'Play Again',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Score: ${widget.score}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: widget.onPlayAgain,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.winnerColor,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                ),
+                child: const Text(
+                  'Play Again',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -12,6 +12,7 @@ class SudokuCubit extends Cubit<SudokuState> {
     required HighScoreRepository highScoreRepository,
     Random? random,
     SudokuDifficulty initialDifficulty = SudokuDifficulty.medium,
+    int initialLevel = 1,
     SudokuPuzzle? initialPuzzle,
   })  : _highScoreRepository = highScoreRepository,
         _random = random ?? Random(),
@@ -20,6 +21,7 @@ class SudokuCubit extends Cubit<SudokuState> {
             highScoreRepository: highScoreRepository,
             random: random ?? Random(),
             difficulty: initialDifficulty,
+            level: initialLevel,
             puzzle: initialPuzzle,
           ),
         );
@@ -33,24 +35,27 @@ class SudokuCubit extends Cubit<SudokuState> {
     required HighScoreRepository highScoreRepository,
     required Random random,
     required SudokuDifficulty difficulty,
+    int level = 1,
+    int score = 0,
     SudokuPuzzle? puzzle,
   }) {
     final generated = puzzle ??
         SudokuEngine.generatePuzzle(
           random,
-          targetClues: difficulty.targetClues,
+          targetClues: difficulty.cluesForLevel(level),
         );
     return SudokuState(
       initialBoard: generated.initialBoard,
       board: List<int>.unmodifiable(generated.initialBoard),
       solution: generated.solution,
       difficulty: difficulty,
-      score: 0,
+      score: score,
       bestScore: highScoreRepository.getHighScore(gameId),
+      level: level,
     );
   }
 
-  /// Starts a fresh Sudoku puzzle at [difficulty] (defaults to current).
+  /// Starts a fresh Sudoku puzzle at level 1 and [difficulty] (defaults to current).
   void startNewGame({SudokuDifficulty? difficulty}) {
     final targetDifficulty = difficulty ?? state.difficulty;
     emit(
@@ -58,6 +63,23 @@ class SudokuCubit extends Cubit<SudokuState> {
         highScoreRepository: _highScoreRepository,
         random: _random,
         difficulty: targetDifficulty,
+        level: 1,
+        score: 0,
+      ),
+    );
+  }
+
+  /// Advances to the next level, scaling difficulty every 7 levels.
+  void nextLevel({SudokuPuzzle? nextPuzzle}) {
+    final upcomingLevel = state.level + 1;
+    emit(
+      _buildInitialState(
+        highScoreRepository: _highScoreRepository,
+        random: _random,
+        difficulty: state.difficulty,
+        level: upcomingLevel,
+        score: state.score,
+        puzzle: nextPuzzle,
       ),
     );
   }
@@ -132,7 +154,8 @@ class SudokuCubit extends Cubit<SudokuState> {
     final updatedNotes = _removePeerNotes(state.notes, index, digit);
     final won = SudokuEngine.isSolved(nextBoard);
 
-    var nextScore = state.score + (100 * state.difficulty.scoreMultiplier);
+    var nextScore = state.score +
+        (100 * state.difficulty.scoreMultiplierForLevel(state.level));
     if (won) {
       nextScore += (state.maxMistakes - state.mistakes) * 200;
     }

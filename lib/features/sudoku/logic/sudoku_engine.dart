@@ -164,37 +164,50 @@ class SudokuEngine {
     return bestIdx;
   }
 
-  /// Generates a Sudoku puzzle with [targetClues] (clamped to 22–35)
+  /// Generates a dynamic Sudoku puzzle with [targetClues] (clamped to 20–38)
+  /// using recursive backtracking for both board construction and clue removal,
   /// guaranteed to have a unique solution.
   static SudokuPuzzle generatePuzzle(
     Random random, {
     int targetClues = 30,
   }) {
-    final clampedClues = targetClues.clamp(22, 35);
+    final clampedClues = targetClues.clamp(20, 38);
     final solution = List<int>.filled(cellCount, 0);
     solve(solution, random: random);
 
     final puzzle = List<int>.from(solution);
     final indices = List<int>.generate(cellCount, (i) => i)..shuffle(random);
-    var currentClues = cellCount;
-
-    for (final idx in indices) {
-      if (currentClues <= clampedClues) {
-        break;
-      }
-      final backup = puzzle[idx];
-      puzzle[idx] = 0;
-
-      if (countSolutions(puzzle, limit: 2) == 1) {
-        currentClues--;
-      } else {
-        puzzle[idx] = backup;
-      }
-    }
+    _digCluesRecursive(puzzle, indices, 0, cellCount, clampedClues);
 
     return SudokuPuzzle(
       initialBoard: List<int>.unmodifiable(puzzle),
       solution: List<int>.unmodifiable(solution),
     );
+  }
+
+  /// Recursively removes clues from [puzzle] along [indices] while preserving
+  /// a unique solution, stopping once [targetClues] is reached.
+  static void _digCluesRecursive(
+    List<int> puzzle,
+    List<int> indices,
+    int cursor,
+    int currentClues,
+    int targetClues,
+  ) {
+    if (currentClues <= targetClues || cursor >= indices.length) {
+      return;
+    }
+
+    final idx = indices[cursor];
+    final backup = puzzle[idx];
+    puzzle[idx] = 0;
+
+    final nextClues =
+        countSolutions(puzzle, limit: 2) == 1 ? currentClues - 1 : currentClues;
+    if (nextClues == currentClues) {
+      puzzle[idx] = backup;
+    }
+
+    _digCluesRecursive(puzzle, indices, cursor + 1, nextClues, targetClues);
   }
 }

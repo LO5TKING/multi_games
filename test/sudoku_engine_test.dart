@@ -36,5 +36,14 @@ void main() {
       broken[0] = broken[1]; // duplicate in row 0
       expect(SudokuEngine.isSolved(broken), isFalse);
     });
+
+    test('recursive generator creates dynamic unique puzzles across seeds', () {
+      final puzzleA = SudokuEngine.generatePuzzle(Random(11), targetClues: 24);
+      final puzzleB = SudokuEngine.generatePuzzle(Random(22), targetClues: 24);
+
+      expect(puzzleA.initialBoard, isNot(equals(puzzleB.initialBoard)));
+      expect(SudokuEngine.countSolutions(puzzleA.initialBoard, limit: 2), 1);
+      expect(SudokuEngine.countSolutions(puzzleB.initialBoard, limit: 2), 1);
+    });
   });
 }
