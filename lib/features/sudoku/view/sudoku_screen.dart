@@ -64,11 +64,11 @@ class _SudokuViewState extends State<_SudokuView> {
       autofocus: true,
       onKeyEvent: _handleKeyEvent,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFAF8EF),
+        backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: Colors.transparent,
+          backgroundColor: Colors.white,
           elevation: 0,
-          foregroundColor: const Color(0xFF776E65),
+          foregroundColor: const Color(0xFF1E293B),
           title: const Text(
             'Sudoku',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
@@ -79,6 +79,7 @@ class _SudokuViewState extends State<_SudokuView> {
               builder: (context, state) {
                 return PopupMenuButton<SudokuDifficulty>(
                   initialValue: state.difficulty,
+                  color: Colors.white,
                   tooltip: 'Difficulty',
                   onSelected: (difficulty) => context
                       .read<SudokuCubit>()
@@ -87,7 +88,10 @@ class _SudokuViewState extends State<_SudokuView> {
                     for (final diff in SudokuDifficulty.values)
                       PopupMenuItem(
                         value: diff,
-                        child: Text(diff.label),
+                        child: Text(
+                          diff.label,
+                          style: const TextStyle(color: Color(0xFF1E293B)),
+                        ),
                       ),
                   ],
                   child: Container(
@@ -96,8 +100,9 @@ class _SudokuViewState extends State<_SudokuView> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFBBADA0),
+                      color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -105,7 +110,7 @@ class _SudokuViewState extends State<_SudokuView> {
                         Text(
                           state.difficulty.label,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFF1E293B),
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -113,7 +118,7 @@ class _SudokuViewState extends State<_SudokuView> {
                         const SizedBox(width: 2),
                         const Icon(
                           Icons.arrow_drop_down_rounded,
-                          color: Colors.white,
+                          color: Color(0xFF1E293B),
                           size: 18,
                         ),
                       ],
@@ -130,8 +135,8 @@ class _SudokuViewState extends State<_SudokuView> {
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('New'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFF9F6F2),
-                  backgroundColor: const Color(0xFF8F7A66),
+                  foregroundColor: Colors.white,
+                  backgroundColor: const Color(0xFF1D4ED8),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -201,8 +206,9 @@ class _SudokuViewState extends State<_SudokuView> {
                                           ? 'Score: ${state.score} • Harder tier next!'
                                           : 'Score: ${state.score}',
                                       backgroundColor:
-                                          const Color(0xDD4C8C64),
+                                          const Color(0xEB15803D),
                                       textColor: Colors.white,
+                                      buttonColor: const Color(0xFF1E293B),
                                       buttonLabel: 'Next Level',
                                       onPressed: () => context
                                           .read<SudokuCubit>()
@@ -214,8 +220,9 @@ class _SudokuViewState extends State<_SudokuView> {
                                       subtitle:
                                           '3 mistakes on Level ${state.level}. Score: ${state.score}',
                                       backgroundColor:
-                                          const Color(0xDDEEE4DA),
-                                      textColor: const Color(0xFF776E65),
+                                          const Color(0xF0F1F5F9),
+                                      textColor: const Color(0xFF1E293B),
+                                      buttonColor: const Color(0xFF1D4ED8),
                                       buttonLabel: 'Try Again',
                                       onPressed: () => context
                                           .read<SudokuCubit>()
@@ -259,15 +266,20 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFFD96B52) : const Color(0xFFBBADA0),
+        color: highlight ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: highlight ? const Color(0xFFEF4444) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Column(
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFFEEE4DA),
+            style: TextStyle(
+              color: highlight
+                  ? const Color(0xFFB91C1C)
+                  : const Color(0xFF64748B),
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
@@ -276,8 +288,10 @@ class _InfoChip extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: highlight
+                  ? const Color(0xFF991B1B)
+                  : const Color(0xFF0F172A),
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
@@ -311,8 +325,8 @@ class _SudokuBoard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF776E65),
-        border: Border.all(color: const Color(0xFF776E65), width: 2.5),
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFF334155), width: 2.5),
         borderRadius: BorderRadius.circular(8),
       ),
       child: ClipRRect(
@@ -341,15 +355,15 @@ class _SudokuBoard extends StatelessWidget {
                 final isSameValue =
                     selectedValue != null && value == selectedValue;
 
-                Color bgColor = const Color(0xFFFAF8EF);
+                Color bgColor = Colors.white;
                 if (isError) {
-                  bgColor = const Color(0xFFFADBD8);
+                  bgColor = const Color(0xFFFEE2E2);
                 } else if (isSelected) {
-                  bgColor = const Color(0xFFBBDEFB);
+                  bgColor = const Color(0xFFBFDBFE);
                 } else if (isSameValue) {
-                  bgColor = const Color(0xFFD6EAF8);
+                  bgColor = const Color(0xFFDBEAFE);
                 } else if (isPeer) {
-                  bgColor = const Color(0xFFEEE4DA);
+                  bgColor = const Color(0xFFF1F5F9);
                 }
 
                 final cellNotes = state.notes[index];
@@ -362,15 +376,15 @@ class _SudokuBoard extends StatelessWidget {
                       border: Border(
                         top: BorderSide(
                           color: row % 3 == 0 && row != 0
-                              ? const Color(0xFF776E65)
-                              : const Color(0xFFCDC1B4),
-                          width: row % 3 == 0 && row != 0 ? 2.0 : 0.5,
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                          width: row % 3 == 0 && row != 0 ? 2.0 : 0.6,
                         ),
                         left: BorderSide(
                           color: col % 3 == 0 && col != 0
-                              ? const Color(0xFF776E65)
-                              : const Color(0xFFCDC1B4),
-                          width: col % 3 == 0 && col != 0 ? 2.0 : 0.5,
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                          width: col % 3 == 0 && col != 0 ? 2.0 : 0.6,
                         ),
                       ),
                     ),
@@ -383,10 +397,10 @@ class _SudokuBoard extends StatelessWidget {
                               fontWeight:
                                   isGiven ? FontWeight.w800 : FontWeight.w600,
                               color: isError
-                                  ? const Color(0xFFC0392B)
+                                  ? const Color(0xFFDC2626)
                                   : isGiven
-                                      ? const Color(0xFF3C3A32)
-                                      : const Color(0xFF2E6F9E),
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFF1D4ED8),
                             ),
                           )
                         : (cellNotes != null && cellNotes.isNotEmpty)
@@ -430,7 +444,7 @@ class _CellNotesGrid extends StatelessWidget {
                 style: TextStyle(
                   fontSize: cellSize * 0.22,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF8F7A66),
+                  color: const Color(0xFF64748B),
                   height: 1,
                 ),
               ),
@@ -460,13 +474,13 @@ class _ActionControls extends StatelessWidget {
           label: Text(isNotesMode ? 'Notes: ON' : 'Notes: OFF'),
           style: OutlinedButton.styleFrom(
             foregroundColor:
-                isNotesMode ? Colors.white : const Color(0xFF776E65),
+                isNotesMode ? Colors.white : const Color(0xFF1E293B),
             backgroundColor:
-                isNotesMode ? const Color(0xFF2E6F9E) : Colors.transparent,
+                isNotesMode ? const Color(0xFF1D4ED8) : const Color(0xFFF8FAFC),
             side: BorderSide(
               color: isNotesMode
-                  ? const Color(0xFF2E6F9E)
-                  : const Color(0xFFBBADA0),
+                  ? const Color(0xFF1D4ED8)
+                  : const Color(0xFFCBD5E1),
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -479,8 +493,9 @@ class _ActionControls extends StatelessWidget {
           icon: const Icon(Icons.backspace_outlined, size: 18),
           label: const Text('Erase'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF776E65),
-            side: const BorderSide(color: Color(0xFFBBADA0)),
+            foregroundColor: const Color(0xFF1E293B),
+            backgroundColor: const Color(0xFFF8FAFC),
+            side: const BorderSide(color: Color(0xFFCBD5E1)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -504,7 +519,7 @@ class _NumberPad extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: 0.85,
               child: Material(
-                color: const Color(0xFFEEE4DA),
+                color: const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
@@ -515,7 +530,7 @@ class _NumberPad extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF776E65),
+                        color: Color(0xFF1E293B),
                       ),
                     ),
                   ),
@@ -535,6 +550,7 @@ class _SudokuOverlay extends StatelessWidget {
     required this.subtitle,
     required this.backgroundColor,
     required this.textColor,
+    required this.buttonColor,
     required this.buttonLabel,
     required this.onPressed,
   });
@@ -543,6 +559,7 @@ class _SudokuOverlay extends StatelessWidget {
   final String subtitle;
   final Color backgroundColor;
   final Color textColor;
+  final Color buttonColor;
   final String buttonLabel;
   final VoidCallback onPressed;
 
@@ -562,7 +579,7 @@ class _SudokuOverlay extends StatelessWidget {
             title,
             style: TextStyle(
               color: textColor,
-              fontSize: 32,
+              fontSize: 30,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -580,14 +597,17 @@ class _SudokuOverlay extends StatelessWidget {
           ElevatedButton(
             onPressed: onPressed,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8F7A66),
+              backgroundColor: buttonColor,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(
-                horizontal: 22,
+                horizontal: 24,
                 vertical: 12,
               ),
             ),
-            child: Text(buttonLabel),
+            child: Text(
+              buttonLabel,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

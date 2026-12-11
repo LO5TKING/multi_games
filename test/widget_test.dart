@@ -10,7 +10,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final repository = HighScoreRepository(prefs);
 
-    await tester.pumpWidget(MultiGameApp(highScoreRepository: repository));
+    await tester.pumpWidget(
+      MultiGameApp(highScoreRepository: repository, showSplash: false),
+    );
 
     expect(find.text('Mini Games'), findsOneWidget);
     expect(find.text('2048'), findsOneWidget);
@@ -34,7 +36,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final repository = HighScoreRepository(prefs);
 
-    await tester.pumpWidget(MultiGameApp(highScoreRepository: repository));
+    await tester.pumpWidget(
+      MultiGameApp(highScoreRepository: repository, showSplash: false),
+    );
 
     expect(find.text('Sudoku'), findsOneWidget);
     expect(find.text('BEST 400'), findsOneWidget);
@@ -57,7 +61,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final repository = HighScoreRepository(prefs);
 
-    await tester.pumpWidget(MultiGameApp(highScoreRepository: repository));
+    await tester.pumpWidget(
+      MultiGameApp(highScoreRepository: repository, showSplash: false),
+    );
 
     expect(find.text('Chain Reaction'), findsOneWidget);
     expect(find.text('BEST 320'), findsOneWidget);
@@ -67,5 +73,22 @@ void main() {
 
     expect(find.text("Cyan's Turn"), findsOneWidget);
     expect(find.text('320'), findsOneWidget);
+  });
+
+  testWidgets('SplashScreen displays logo and transitions to HomeScreen',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = HighScoreRepository(prefs);
+
+    await tester.pumpWidget(MultiGameApp(highScoreRepository: repository));
+
+    expect(find.text('MINI GAMES'), findsOneWidget);
+    expect(find.text('OFFLINE ARCADE'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mini Games'), findsOneWidget);
   });
 }

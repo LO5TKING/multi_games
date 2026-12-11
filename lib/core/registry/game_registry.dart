@@ -17,7 +17,7 @@ class GameRegistry {
       title: '2048',
       subtitle: 'Slide & merge tiles to reach 2048',
       icon: Icons.grid_4x4_rounded,
-      accentColor: const Color(0xFFEDC22E),
+      accentColor: const Color(0xFFFF9F1C),
       screenBuilder: (_) => const Game2048Screen(),
     ),
     GameInfo(
@@ -25,7 +25,7 @@ class GameRegistry {
       title: 'Sudoku',
       subtitle: 'Fill the 9x9 grid with no repeating digits',
       icon: Icons.grid_on_rounded,
-      accentColor: const Color(0xFF4C8C64),
+      accentColor: const Color(0xFF00D2FF),
       screenBuilder: (_) => const SudokuScreen(),
     ),
     GameInfo(
@@ -33,7 +33,7 @@ class GameRegistry {
       title: 'Chain Reaction',
       subtitle: 'Trigger neon orb explosions to conquer the board',
       icon: Icons.bubble_chart_rounded,
-      accentColor: const Color(0xFF00F5FF),
+      accentColor: const Color(0xFFC926FF),
       screenBuilder: (_) => const ChainReactionScreen(),
     ),
   ];
