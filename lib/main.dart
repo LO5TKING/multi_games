@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:multi_game/core/ads/rewarded_ad_service.dart';
 import 'package:multi_game/core/registry/game_registry.dart';
 import 'package:multi_game/core/storage/high_score_repository.dart';
 import 'package:multi_game/core/theme/app_theme.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await RewardedAdService.initialize();
   final prefs = await SharedPreferences.getInstance();
   final highScoreRepository = HighScoreRepository(prefs);
 

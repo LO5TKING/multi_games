@@ -1,174 +1,199 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:multi_game/core/ads/ad_helper.dart';
 
-/// Displays a simulated rewarded-ad modal before granting an in-game reward.
+/// Shared rewarded-ad loader & presenter powered by `google_mobile_ads`.
 ///
-/// Replace the body of [showRewardedAd] with `google_mobile_ads` `RewardedAd`
-/// when ready to connect live AdMob ad units.
+/// Preloads a rewarded ad using [AdHelper.rewardedAdUnitId] and automatically
+/// reloads after each ad is dismissed so it is ready across all games
+/// (Sudoku hints, Sudoku game over, 2048 game over, and future games).
 class RewardedAdService {
   const RewardedAdService._();
 
-  static const Duration defaultAdDuration = Duration(seconds: 3);
+  static bool _isInitialized = false;
+  static bool _isLoading = false;
+  static RewardedAd? _rewardedAd;
 
-  /// Shows a rewarded-ad dialog and returns `true` when the user finishes it.
+  /// Initializes the Mobile Ads SDK and preloads the first rewarded ad.
+  static Future<void> initialize() async {
+    if (_isInitialized || !AdHelper.isMobileAdsSupported) {
+      return;
+    }
+    _isInitialized = true;
+    await MobileAds.instance.initialize();
+    preloadAd();
+  }
+
+  /// Preloads a rewarded ad in the background if one is not already loaded.
+  static void preloadAd() {
+    if (!AdHelper.isMobileAdsSupported || _isLoading || _rewardedAd != null) {
+      return;
+    }
+    final adUnitId = AdHelper.rewardedAdUnitId;
+    if (adUnitId.isEmpty) {
+      return;
+    }
+    _isLoading = true;
+    RewardedAd.load(
+      adUnitId: adUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _isLoading = false;
+          _rewardedAd = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _isLoading = false;
+          _rewardedAd = null;
+          debugPrint('RewardedAd failed to load: $error');
+        },
+      ),
+    );
+  }
+
+  /// Shows a rewarded ad and returns `true` only if the user earned the reward.
+  ///
+  /// If an ad is not preloaded yet, attempts to load one on demand while
+  /// displaying a brief loading indicator.
   static Future<bool> showRewardedAd(
     BuildContext context, {
     required String rewardLabel,
-    Duration duration = defaultAdDuration,
   }) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _RewardedAdDialog(
-        rewardLabel: rewardLabel,
-        duration: duration,
-      ),
+    if (!AdHelper.isMobileAdsSupported) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Rewarded ads are only available on Android/iOS.'),
+          ),
+        );
+      }
+      return false;
+    }
+
+    if (!_isInitialized) {
+      await initialize();
+      if (!context.mounted) {
+        return false;
+      }
+    }
+
+    var ad = _rewardedAd;
+    if (ad == null) {
+      ad = await _loadAdWithDialog(context, rewardLabel);
+      if (ad == null) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Ad is not available right now. Please check your connection and try again.',
+              ),
+            ),
+          );
+        }
+        preloadAd();
+        return false;
+      }
+    }
+
+    _rewardedAd = null;
+    final completer = Completer<bool>();
+    var earnedReward = false;
+
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (dismissedAd) {
+        dismissedAd.dispose();
+        preloadAd();
+        if (!completer.isCompleted) {
+          completer.complete(earnedReward);
+        }
+      },
+      onAdFailedToShowFullScreenContent: (failedAd, error) {
+        debugPrint('RewardedAd failed to show: $error');
+        failedAd.dispose();
+        preloadAd();
+        if (!completer.isCompleted) {
+          completer.complete(false);
+        }
+      },
     );
-    return result ?? false;
-  }
-}
 
-class _RewardedAdDialog extends StatefulWidget {
-  const _RewardedAdDialog({
-    required this.rewardLabel,
-    required this.duration,
-  });
+    await ad.show(
+      onUserEarnedReward: (_, _) {
+        earnedReward = true;
+      },
+    );
 
-  final String rewardLabel;
-  final Duration duration;
-
-  @override
-  State<_RewardedAdDialog> createState() => _RewardedAdDialogState();
-}
-
-class _RewardedAdDialogState extends State<_RewardedAdDialog> {
-  Timer? _timer;
-  late int _secondsLeft;
-  bool _completed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _secondsLeft = widget.duration.inSeconds.clamp(1, 30);
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_secondsLeft <= 1) {
-        timer.cancel();
-        setState(() {
-          _secondsLeft = 0;
-          _completed = true;
-        });
-      } else {
-        setState(() => _secondsLeft--);
-      }
-    });
+    return completer.future;
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
+  static Future<RewardedAd?> _loadAdWithDialog(
+    BuildContext context,
+    String rewardLabel,
+  ) async {
+    final adUnitId = AdHelper.rewardedAdUnitId;
+    if (adUnitId.isEmpty || !context.mounted) {
+      return null;
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: const Color(0xFF151336),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF00D2FF), width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: (_completed
-                        ? const Color(0xFF39FF14)
-                        : const Color(0xFFFFB800))
-                    .withValues(alpha: 0.16),
-              ),
-              child: Icon(
-                _completed
-                    ? Icons.check_circle_rounded
-                    : Icons.play_circle_fill_rounded,
-                color: _completed
-                    ? const Color(0xFF39FF14)
-                    : const Color(0xFFFFB800),
-                size: 44,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _completed ? 'Reward Unlocked!' : 'Rewarded Ad Playing',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _completed
-                  ? widget.rewardLabel
-                  : 'Reward in ${_secondsLeft}s • ${widget.rewardLabel}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFFA8A5D1),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (!_completed)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  minHeight: 6,
-                  backgroundColor: Color(0xFF282461),
-                  color: Color(0xFFFFB800),
+    final completer = Completer<RewardedAd?>();
+    var dialogOpen = true;
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          backgroundColor: const Color(0xFF151336),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFF00D2FF), width: 1.2),
+          ),
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Color(0xFF00D2FF),
                 ),
               ),
-            if (_completed)
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00D2FF),
-                    foregroundColor: const Color(0xFF070614),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Claim Reward',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              )
-            else ...[
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(color: Color(0xFFA8A5D1)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  'Loading ad for $rewardLabel…',
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
                 ),
               ),
             ],
-          ],
+          ),
         ),
+      ).whenComplete(() => dialogOpen = false),
+    );
+
+    void finish(RewardedAd? loadedAd) {
+      if (dialogOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!completer.isCompleted) {
+        completer.complete(loadedAd);
+      }
+    }
+
+    RewardedAd.load(
+      adUnitId: adUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (loadedAd) => finish(loadedAd),
+        onAdFailedToLoad: (error) {
+          debugPrint('RewardedAd on-demand load failed: $error');
+          finish(null);
+        },
       ),
     );
+
+    return completer.future;
   }
 }
