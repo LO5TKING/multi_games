@@ -14,6 +14,7 @@ class Game2048State extends Equatable {
     this.moveId = 0,
     this.canUndo = false,
     this.canRedo = false,
+    this.canRevive = false,
   });
 
   final List<int> board;
@@ -27,6 +28,7 @@ class Game2048State extends Equatable {
   final int moveId;
   final bool canUndo;
   final bool canRedo;
+  final bool canRevive;
 
   /// Whether the win overlay should be shown right now.
   bool get showWinOverlay => hasWon && !keepPlaying;
@@ -43,6 +45,7 @@ class Game2048State extends Equatable {
     int? moveId,
     bool? canUndo,
     bool? canRedo,
+    bool? canRevive,
     bool clearLastSpawned = false,
   }) {
     return Game2048State(
@@ -59,6 +62,7 @@ class Game2048State extends Equatable {
       moveId: moveId ?? this.moveId,
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
+      canRevive: canRevive ?? this.canRevive,
     );
   }
 
@@ -75,5 +79,6 @@ class Game2048State extends Equatable {
         moveId,
         canUndo,
         canRedo,
+        canRevive,
       ];
 }

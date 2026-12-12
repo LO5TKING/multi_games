@@ -209,6 +209,66 @@ class SudokuCubit extends Cubit<SudokuState> {
     }
   }
 
+  /// Resets mistakes (lives) after watching a rewarded ad without altering
+  /// any placed numbers, notes, score, or level.
+  void reviveResetMistakes() {
+    if (!state.isGameOver) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        mistakes: 0,
+        isGameOver: false,
+        clearError: true,
+      ),
+    );
+  }
+
+  /// Fills one empty cell (selected empty cell if any, otherwise the first
+  /// empty cell) with the correct digit after watching a rewarded ad.
+  Future<void> applyHint() async {
+    if (state.isWon || state.isGameOver) {
+      return;
+    }
+    int? targetIndex = state.selectedIndex;
+    if (targetIndex == null || state.board[targetIndex] != 0) {
+      final firstEmpty = state.board.indexOf(0);
+      if (firstEmpty == -1) {
+        return;
+      }
+      targetIndex = firstEmpty;
+    }
+
+    final digit = state.solution[targetIndex];
+    final nextBoard = List<int>.from(state.board);
+    nextBoard[targetIndex] = digit;
+
+    final updatedNotes = _removePeerNotes(state.notes, targetIndex, digit);
+    final won = SudokuEngine.isSolved(nextBoard);
+
+    var nextScore = state.score;
+    if (won) {
+      nextScore += (state.maxMistakes - state.mistakes) * 200;
+    }
+    final nextBest =
+        nextScore > state.bestScore ? nextScore : state.bestScore;
+    if (nextBest > state.bestScore) {
+      await _highScoreRepository.saveHighScoreIfHigher(gameId, nextBest);
+    }
+
+    emit(
+      state.copyWith(
+        board: List<int>.unmodifiable(nextBoard),
+        notes: updatedNotes,
+        selectedIndex: targetIndex,
+        score: nextScore,
+        bestScore: nextBest,
+        isWon: won,
+        clearError: true,
+      ),
+    );
+  }
+
   /// Removes [digit] from notes in the same cell, row, column, and 3x3 box.
   Map<int, Set<int>> _removePeerNotes(
     Map<int, Set<int>> currentNotes,

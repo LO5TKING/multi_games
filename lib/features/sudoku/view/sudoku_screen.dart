@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:multi_game/core/ads/rewarded_ad_service.dart';
 import 'package:multi_game/core/storage/high_score_repository.dart';
 import 'package:multi_game/features/sudoku/cubit/sudoku_cubit.dart';
 import 'package:multi_game/features/sudoku/cubit/sudoku_state.dart';
@@ -218,13 +219,27 @@ class _SudokuViewState extends State<_SudokuView> {
                                     _SudokuOverlay(
                                       title: 'Game Over',
                                       subtitle:
-                                          '3 mistakes on Level ${state.level}. Score: ${state.score}',
+                                          '3 mistakes on Level ${state.level}. Score: ${state.score}\nWatch an ad to reset lives & keep your board!',
                                       backgroundColor:
-                                          const Color(0xF0F1F5F9),
+                                          const Color(0xF5F1F5F9),
                                       textColor: const Color(0xFF1E293B),
                                       buttonColor: const Color(0xFF1D4ED8),
-                                      buttonLabel: 'Try Again',
-                                      onPressed: () => context
+                                      buttonLabel: 'Watch Ad • Reset Lives',
+                                      onPressed: () async {
+                                        final cubit =
+                                            context.read<SudokuCubit>();
+                                        final earned = await RewardedAdService
+                                            .showRewardedAd(
+                                          context,
+                                          rewardLabel:
+                                              'Reset lives & keep Level ${state.level} board',
+                                        );
+                                        if (earned) {
+                                          cubit.reviveResetMistakes();
+                                        }
+                                      },
+                                      secondaryButtonLabel: 'Try Again',
+                                      onSecondaryPressed: () => context
                                           .read<SudokuCubit>()
                                           .startNewGame(),
                                     ),
@@ -462,8 +477,10 @@ class _ActionControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 10,
+      runSpacing: 8,
       children: [
         OutlinedButton.icon(
           onPressed: () => context.read<SudokuCubit>().toggleNotesMode(),
@@ -496,6 +513,29 @@ class _ActionControls extends StatelessWidget {
             foregroundColor: const Color(0xFF1E293B),
             backgroundColor: const Color(0xFFF8FAFC),
             side: const BorderSide(color: Color(0xFFCBD5E1)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final cubit = context.read<SudokuCubit>();
+            final earned = await RewardedAdService.showRewardedAd(
+              context,
+              rewardLabel: 'Reveal 1 cell hint',
+            );
+            if (earned) {
+              await cubit.applyHint();
+            }
+          },
+          icon: const Icon(Icons.lightbulb_outline_rounded, size: 18),
+          label: const Text('Hint (Ad)'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFB45309),
+            backgroundColor: const Color(0xFFFFFBEB),
+            side: const BorderSide(color: Color(0xFFF59E0B)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -553,6 +593,8 @@ class _SudokuOverlay extends StatelessWidget {
     required this.buttonColor,
     required this.buttonLabel,
     required this.onPressed,
+    this.secondaryButtonLabel,
+    this.onSecondaryPressed,
   });
 
   final String title;
@@ -562,6 +604,8 @@ class _SudokuOverlay extends StatelessWidget {
   final Color buttonColor;
   final String buttonLabel;
   final VoidCallback onPressed;
+  final String? secondaryButtonLabel;
+  final VoidCallback? onSecondaryPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -589,7 +633,7 @@ class _SudokuOverlay extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: textColor,
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -609,6 +653,17 @@ class _SudokuOverlay extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
+          if (secondaryButtonLabel != null && onSecondaryPressed != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onSecondaryPressed,
+              style: TextButton.styleFrom(foregroundColor: textColor),
+              child: Text(
+                secondaryButtonLabel!,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );

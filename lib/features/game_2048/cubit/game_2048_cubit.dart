@@ -25,14 +25,17 @@ class Game2048Cubit extends Cubit<Game2048State> {
         );
 
   static const String gameId = 'game_2048';
+  static const int reviveMoveSteps = 5;
 
   final HighScoreRepository _highScoreRepository;
   final Random _random;
+  final List<_GameSnapshot> _history = [];
   _GameSnapshot? _undoSnapshot;
   _GameSnapshot? _redoSnapshot;
 
   /// Resets the board and score while preserving the saved best score.
   void startNewGame() {
+    _history.clear();
     _undoSnapshot = null;
     _redoSnapshot = null;
     final best = _highScoreRepository.getHighScore(gameId);
@@ -46,6 +49,32 @@ class Game2048Cubit extends Cubit<Game2048State> {
     );
   }
 
+  /// Continues after game over by restoring the board up to 5 moves earlier
+  /// while keeping the player's current [score].
+  void reviveFiveMovesBack() {
+    if (_history.isEmpty) {
+      return;
+    }
+    final targetSnapshot = _history.first;
+    _history.clear();
+    _undoSnapshot = null;
+    _redoSnapshot = null;
+    emit(
+      state.copyWith(
+        board: targetSnapshot.board,
+        hasWon: targetSnapshot.hasWon,
+        keepPlaying: targetSnapshot.keepPlaying,
+        isGameOver: false,
+        mergedIndices: const {},
+        clearLastSpawned: true,
+        moveId: state.moveId + 1,
+        canUndo: false,
+        canRedo: false,
+        canRevive: false,
+      ),
+    );
+  }
+
   /// Steps back one move if available (limited to 1 step).
   void undo() {
     final previous = _undoSnapshot;
@@ -54,12 +83,16 @@ class Game2048Cubit extends Cubit<Game2048State> {
     }
     _redoSnapshot = _GameSnapshot.fromState(state);
     _undoSnapshot = null;
+    if (_history.isNotEmpty) {
+      _history.removeLast();
+    }
     emit(
       previous.toState(
         bestScore: state.bestScore,
         moveId: state.moveId + 1,
         canUndo: false,
         canRedo: true,
+        canRevive: _history.isNotEmpty,
       ),
     );
   }
@@ -70,7 +103,9 @@ class Game2048Cubit extends Cubit<Game2048State> {
     if (next == null) {
       return;
     }
-    _undoSnapshot = _GameSnapshot.fromState(state);
+    final currentSnapshot = _GameSnapshot.fromState(state);
+    _undoSnapshot = currentSnapshot;
+    _pushHistory(currentSnapshot);
     _redoSnapshot = null;
     emit(
       next.toState(
@@ -78,8 +113,16 @@ class Game2048Cubit extends Cubit<Game2048State> {
         moveId: state.moveId + 1,
         canUndo: true,
         canRedo: false,
+        canRevive: _history.isNotEmpty,
       ),
     );
+  }
+
+  void _pushHistory(_GameSnapshot snapshot) {
+    _history.add(snapshot);
+    if (_history.length > reviveMoveSteps) {
+      _history.removeAt(0);
+    }
   }
 
   /// Dismisses the win overlay so the player can keep playing for higher tiles.
@@ -106,7 +149,9 @@ class Game2048Cubit extends Cubit<Game2048State> {
       _random,
     );
 
-    _undoSnapshot = _GameSnapshot.fromState(state);
+    final currentSnapshot = _GameSnapshot.fromState(state);
+    _undoSnapshot = currentSnapshot;
+    _pushHistory(currentSnapshot);
     _redoSnapshot = null;
 
     final nextScore = state.score + moveResult.scoreGained;
@@ -133,6 +178,7 @@ class Game2048Cubit extends Cubit<Game2048State> {
         moveId: state.moveId + 1,
         canUndo: true,
         canRedo: false,
+        canRevive: _history.isNotEmpty,
       ),
     );
   }
@@ -174,6 +220,7 @@ class _GameSnapshot {
     required int moveId,
     required bool canUndo,
     required bool canRedo,
+    bool canRevive = false,
   }) {
     return Game2048State(
       board: board,
@@ -187,6 +234,7 @@ class _GameSnapshot {
       moveId: moveId,
       canUndo: canUndo,
       canRedo: canRedo,
+      canRevive: canRevive,
     );
   }
 }

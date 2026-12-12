@@ -139,5 +139,53 @@ void main() {
       expect(cubit.state.level, 1);
       expect(cubit.state.score, 0);
     });
+
+    test('reviveResetMistakes resets lives without changing board or score',
+        () async {
+      final cubit = SudokuCubit(
+        highScoreRepository: repository,
+        initialPuzzle: testPuzzle,
+      );
+      addTearDown(cubit.close);
+
+      // Fill cell 0 correctly first.
+      cubit.selectCell(0);
+      await cubit.enterDigit(testPuzzle.solution[0]);
+      final boardAfterCorrect = List<int>.from(cubit.state.board);
+      final scoreBeforeFail = cubit.state.score;
+
+      // Make 3 mistakes on cell 1 to trigger game over.
+      cubit.selectCell(1);
+      final wrongDigit = (testPuzzle.solution[1] % 9) + 1;
+      await cubit.enterDigit(wrongDigit);
+      await cubit.enterDigit(wrongDigit);
+      await cubit.enterDigit(wrongDigit);
+      expect(cubit.state.isGameOver, isTrue);
+      expect(cubit.state.mistakes, 3);
+
+      cubit.reviveResetMistakes();
+      expect(cubit.state.isGameOver, isFalse);
+      expect(cubit.state.mistakes, 0);
+      expect(cubit.state.board, boardAfterCorrect);
+      expect(cubit.state.score, scoreBeforeFail);
+    });
+
+    test('applyHint fills selected empty cell and triggers win on last cell',
+        () async {
+      final cubit = SudokuCubit(
+        highScoreRepository: repository,
+        initialPuzzle: testPuzzle,
+      );
+      addTearDown(cubit.close);
+
+      cubit.selectCell(0);
+      await cubit.applyHint();
+      expect(cubit.state.board[0], testPuzzle.solution[0]);
+      expect(cubit.state.isWon, isFalse);
+
+      await cubit.applyHint();
+      expect(cubit.state.board[1], testPuzzle.solution[1]);
+      expect(cubit.state.isWon, isTrue);
+    });
   });
 }

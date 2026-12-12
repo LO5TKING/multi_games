@@ -175,5 +175,49 @@ void main() {
       cubit.redo();
       expect(cubit.state.board, afterMove2Board);
     });
+
+    test('reviveFiveMovesBack restores board from 5 moves ago and keeps score',
+        () async {
+      const initialBoard = [
+        2, 2, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+      ];
+      final cubit = Game2048Cubit(
+        highScoreRepository: repository,
+        random: Random(7),
+        initialBoard: initialBoard,
+      );
+      addTearDown(cubit.close);
+
+      final snapshots = <List<int>>[initialBoard];
+      const dirs = [
+        MoveDirection.left,
+        MoveDirection.down,
+        MoveDirection.right,
+        MoveDirection.up,
+        MoveDirection.left,
+        MoveDirection.down,
+      ];
+      for (final dir in dirs) {
+        final before = cubit.state.board;
+        await cubit.move(dir);
+        if (cubit.state.board != before) {
+          snapshots.add(cubit.state.board);
+        }
+      }
+
+      final scoreBeforeRevive = cubit.state.score;
+      expect(cubit.state.canRevive, isTrue);
+
+      final expectedIndex = (snapshots.length - 1 - 5).clamp(0, snapshots.length - 1);
+      cubit.reviveFiveMovesBack();
+
+      expect(cubit.state.score, scoreBeforeRevive);
+      expect(cubit.state.board, snapshots[expectedIndex]);
+      expect(cubit.state.isGameOver, isFalse);
+      expect(cubit.state.canRevive, isFalse);
+    });
   });
 }

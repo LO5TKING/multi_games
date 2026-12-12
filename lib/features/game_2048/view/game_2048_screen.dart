@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:multi_game/core/ads/rewarded_ad_service.dart';
 import 'package:multi_game/core/storage/high_score_repository.dart';
 import 'package:multi_game/features/game_2048/cubit/game_2048_cubit.dart';
 import 'package:multi_game/features/game_2048/cubit/game_2048_state.dart';
@@ -258,14 +259,43 @@ class _Game2048ViewState extends State<_Game2048View> {
                                     else if (state.isGameOver)
                                       _StatusOverlay(
                                         title: 'Game Over',
-                                        subtitle: 'Final Score: ${state.score}',
+                                        subtitle: state.canRevive
+                                            ? 'Final Score: ${state.score}\nWatch an ad to continue 5 moves back (keep your score!)'
+                                            : 'Final Score: ${state.score}',
                                         backgroundColor:
-                                            const Color(0xCCEEE4DA),
+                                            const Color(0xE6EEE4DA),
                                         textColor: const Color(0xFF776E65),
-                                        primaryActionLabel: 'Try Again',
-                                        onPrimaryAction: () => context
-                                            .read<Game2048Cubit>()
-                                            .startNewGame(),
+                                        primaryActionLabel: state.canRevive
+                                            ? 'Watch Ad • 5 Moves Back'
+                                            : 'Try Again',
+                                        onPrimaryAction: () async {
+                                          if (!state.canRevive) {
+                                            context
+                                                .read<Game2048Cubit>()
+                                                .startNewGame();
+                                            return;
+                                          }
+                                          final cubit =
+                                              context.read<Game2048Cubit>();
+                                          final earned =
+                                              await RewardedAdService
+                                                  .showRewardedAd(
+                                            context,
+                                            rewardLabel:
+                                                'Rewind 5 moves & keep score ${state.score}',
+                                          );
+                                          if (earned) {
+                                            cubit.reviveFiveMovesBack();
+                                          }
+                                        },
+                                        secondaryActionLabel: state.canRevive
+                                            ? 'Try Again'
+                                            : null,
+                                        onSecondaryAction: state.canRevive
+                                            ? () => context
+                                                .read<Game2048Cubit>()
+                                                .startNewGame()
+                                            : null,
                                       ),
                                   ],
                                 ),
