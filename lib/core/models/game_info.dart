@@ -7,6 +7,7 @@ class GameInfo {
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.iconAsset,
     required this.accentColor,
     required this.screenBuilder,
   });
@@ -15,6 +16,7 @@ class GameInfo {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String? iconAsset;
   final Color accentColor;
   final WidgetBuilder screenBuilder;
 }

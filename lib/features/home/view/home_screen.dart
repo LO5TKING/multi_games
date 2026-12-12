@@ -173,7 +173,8 @@ class _GameTileCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
@@ -183,7 +184,7 @@ class _GameTileCard extends StatelessWidget {
                             game.accentColor.withValues(alpha: 0.72),
                           ],
                         ),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         boxShadow: [
                           BoxShadow(
                             color: game.accentColor.withValues(alpha: 0.45),
@@ -191,11 +192,19 @@ class _GameTileCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: Icon(
-                        game.icon,
-                        color: Colors.white,
-                        size: 26,
-                      ),
+                      child: game.iconAsset != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.asset(
+                                game.iconAsset!,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Icon(
+                              game.icon,
+                              color: Colors.white,
+                              size: 28,
+                            ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -225,7 +234,7 @@ class _GameTileCard extends StatelessWidget {
                 Text(
                   game.title,
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.textPrimary,
                   ),
